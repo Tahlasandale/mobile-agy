@@ -1,6 +1,7 @@
 import { BotServices } from './types';
 import { buildChatsUI, buildProjectsUI } from './keyboards';
 import { escapeHtml, formatHumanDate } from '../utils/telegramFormatter';
+import { sendLastMessagePreview } from './resumePreview';
 
 export function registerWorkspaceCommands(services: BotServices): void {
     const { bot, db, workspaceService, topicManager, convService, agyService } = services;
@@ -95,6 +96,7 @@ export function registerWorkspaceCommands(services: BotServices): void {
                     `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(title)}</i>\n<code>${convId}</code>\n<b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${convId}</code>${timeInfo}\n\nSend a message here to resume!`,
                     { parse_mode: 'HTML', message_thread_id: newTopicId }
                 );
+                await sendLastMessagePreview(ctx.api, ctx.chat.id, convService, convId, newTopicId);
                 return;
             }
         }
@@ -108,6 +110,9 @@ export function registerWorkspaceCommands(services: BotServices): void {
         await ctx.reply(`✅ Linked this topic to conversation <code>${convId}</code>${timeInfo}.\n💻 <b>CLI:</b> <code>agy -r ${convId}</code>\n\nSend a prompt to continue.`, {
             parse_mode: 'HTML',
         });
+        if (ctx.chat) {
+            await sendLastMessagePreview(ctx.api, ctx.chat.id, convService, convId, threadId);
+        }
     });
 
     // Command: /agy_bind, /bind, /cd, /workspace <folder>

@@ -19,6 +19,12 @@ export interface SearchResult {
     page: number;
 }
 
+export interface LastConversationMessage {
+    role: 'assistant' | 'user';
+    text: string;
+    createdAt?: string;
+}
+
 export class ConversationService {
     private readonly dbPath: string;
 
@@ -129,5 +135,69 @@ export class ConversationService {
         } catch {}
 
         return { primary, all };
+    }
+
+    /**
+     * Reads the most recent user or assistant text message from the conversation's transcript.
+     */
+    public getLastMessage(
+        conversationId: string,
+        brainDir: string = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain')
+    ): LastConversationMessage | undefined {
+        if (!conversationId) return undefined;
+
+        const logsDir = path.join(brainDir, conversationId, '.system_generated', 'logs');
+        const fullPath = path.join(logsDir, 'transcript_full.jsonl');
+        const compactPath = path.join(logsDir, 'transcript.jsonl');
+        const targetPath = fs.existsSync(fullPath) ? fullPath : (fs.existsSync(compactPath) ? compactPath : null);
+        if (!targetPath) return undefined;
+
+        try {
+            const stat = fs.statSync(targetPath);
+            if (stat.size === 0) return undefined;
+
+            const maxTailBytes = 256 * 1024;
+            const startOffset = Math.max(0, stat.size - maxTailBytes);
+            const length = stat.size - startOffset;
+            const buffer = Buffer.alloc(length);
+            const fd = fs.openSync(targetPath, 'r');
+            try {
+                fs.readSync(fd, buffer, 0, length, startOffset);
+            } finally {
+                fs.closeSync(fd);
+            }
+
+            const lines = buffer.toString('utf8').split('\n');
+            // Drop potentially partial first line when reading from a non-zero offset
+            if (startOffset > 0 && lines.length > 0) {
+                lines.shift();
+            }
+
+            for (let i = lines.length - 1; i >= 0; i--) {
+                const raw = lines[i].trim();
+                if (!raw) continue;
+                try {
+                    const entry = JSON.parse(raw);
+                    if (entry?.type === 'PLANNER_RESPONSE' && typeof entry.response === 'string') {
+                        const text = entry.response.trim();
+                        if (text) {
+                            return { role: 'assistant', text, createdAt: entry.created_at };
+                        }
+                    } else if (entry?.type === 'USER_INPUT' && typeof entry.content === 'string') {
+                        const text = entry.content
+                            .replace(/^<USER_REQUEST>\s*/i, '')
+                            .replace(/\s*<\/USER_REQUEST>$/i, '')
+                            .trim();
+                        if (text) {
+                            return { role: 'user', text, createdAt: entry.created_at };
+                        }
+                    }
+                } catch {}
+            }
+        } catch (err: any) {
+            logger.warn(`[ConversationService] Failed reading last message for ${conversationId}:`, err?.message || err);
+        }
+
+        return undefined;
     }
 }

@@ -6,6 +6,7 @@ import { ConversationSummary } from '../services/conversationService';
 import { taskManager } from '../services/taskManager';
 import { escapeHtml, formatHumanDate } from '../utils/telegramFormatter';
 import { logger } from '../utils/logger';
+import { sendLastMessagePreview } from './resumePreview';
 
 export function registerBotCallbacks(services: BotServices): void {
     const { bot, config, db, workspaceService, topicManager, convService, convCache } = services;
@@ -286,6 +287,7 @@ export function registerBotCallbacks(services: BotServices): void {
                     `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${match.conversationId}</code>\n\nSend a prompt here to continue where you left off!`,
                     { parse_mode: 'HTML', message_thread_id: newTopicId }
                 );
+                await sendLastMessagePreview(ctx.api, chatId, convService, match.conversationId, newTopicId);
             } catch (err: any) {
                 await ctx.answerCallbackQuery({ text: 'Error creating topic' });
                 await ctx.reply(`Failed to create topic: ${err.message}`);
@@ -301,6 +303,7 @@ export function registerBotCallbacks(services: BotServices): void {
                 `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${match.conversationId}</code>\n\nReady to chat!`,
                 { parse_mode: 'HTML' }
             );
+            await sendLastMessagePreview(ctx.api, chatId, convService, match.conversationId, threadId);
         }
     });
 

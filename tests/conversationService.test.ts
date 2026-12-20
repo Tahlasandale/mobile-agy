@@ -63,7 +63,7 @@ describe('ConversationService workspace parsing', () => {
         fs.rmSync(tmpBrain, { recursive: true, force: true });
     });
 
-    it('strips USER_REQUEST tags when the last message is a user prompt', () => {
+    it('ignores trailing USER_INPUT and returns the last assistant response', () => {
         const tmpBrain = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-brain-'));
         const convId = 'conv-456';
         const logsDir = path.join(tmpBrain, convId, '.system_generated', 'logs');
@@ -71,14 +71,14 @@ describe('ConversationService workspace parsing', () => {
 
         fs.writeFileSync(
             path.join(logsDir, 'transcript.jsonl'),
-            JSON.stringify({
-                type: 'USER_INPUT',
-                content: '<USER_REQUEST>\nDernier prompt utilisateur\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-20\n</ADDITIONAL_METADATA>'
-            }) + '\n'
+            [
+                JSON.stringify({ type: 'PLANNER_RESPONSE', response: 'Dernière réponse assistant' }),
+                JSON.stringify({ type: 'USER_INPUT', content: '<USER_REQUEST>\nNouvelle requête\n</USER_REQUEST>' }),
+            ].join('\n') + '\n'
         );
 
         const last = service.getLastMessage(convId, tmpBrain);
-        expect(last).toEqual({ role: 'user', text: 'Dernier prompt utilisateur', createdAt: undefined });
+        expect(last).toEqual({ role: 'assistant', text: 'Dernière réponse assistant', createdAt: undefined });
         fs.rmSync(tmpBrain, { recursive: true, force: true });
     });
 
@@ -98,7 +98,7 @@ describe('sendLastMessagePreview', () => {
         expect(fakeApi.sendMessage).toHaveBeenCalledTimes(1);
         const [chatId, text, opts] = fakeApi.sendMessage.mock.calls[0];
         expect(chatId).toBe(12345);
-        expect(text).toContain('Dernier message (Antigravity)');
+        expect(text).toContain('Dernière réponse');
         expect(text).toContain('<b>résumé</b>');
         expect(opts).toEqual({ parse_mode: 'HTML', message_thread_id: 77 });
     });

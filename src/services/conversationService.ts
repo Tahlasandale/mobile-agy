@@ -20,7 +20,7 @@ export interface SearchResult {
 }
 
 export interface LastConversationMessage {
-    role: 'assistant' | 'user';
+    role: 'assistant';
     text: string;
     createdAt?: string;
 }
@@ -182,14 +182,6 @@ export class ConversationService {
                         const text = entry.response.trim();
                         if (text) {
                             return { role: 'assistant', text, createdAt: entry.created_at };
-                        }
-                    } else if (entry?.type === 'USER_INPUT' && typeof entry.content === 'string') {
-                        const text = entry.content
-                            .replace(/^<USER_REQUEST>\s*/i, '')
-                            .replace(/\s*<\/USER_REQUEST>[\s\S]*$/i, '')
-                            .trim();
-                        if (text) {
-                            return { role: 'user', text, createdAt: entry.created_at };
                         }
                     }
                 } catch {}

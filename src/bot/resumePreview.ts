@@ -22,8 +22,7 @@ export async function sendLastMessagePreview(
         ? `${last.text.slice(0, MAX_PREVIEW_CHARS).trimEnd()}\n…`
         : last.text;
 
-    const roleLabel = last.role === 'assistant' ? 'Antigravity' : 'Vous';
-    const header = `💬 <b>Dernier message (${roleLabel}) :</b>\n\n`;
+    const header = `💬 <b>Dernière réponse :</b>\n\n`;
     const bodyHtml = formatForTelegram(clipped);
     const fullHtml = `${header}${bodyHtml}`;
 
@@ -41,7 +40,7 @@ export async function sendLastMessagePreview(
             plainOpts.message_thread_id = threadId;
         }
         try {
-            await api.sendMessage(chatId, `💬 Dernier message (${roleLabel}) :\n\n${clipped}`, plainOpts);
+            await api.sendMessage(chatId, `💬 Dernière réponse :\n\n${clipped}`, plainOpts);
         } catch {}
     }
 }

@@ -147,20 +147,32 @@ export class ConversationService {
         if (!conversationId) return undefined;
 
         const logsDir = path.join(brainDir, conversationId, '.system_generated', 'logs');
-        const fullPath = path.join(logsDir, 'transcript_full.jsonl');
-        const compactPath = path.join(logsDir, 'transcript.jsonl');
-        const targetPath = fs.existsSync(fullPath) ? fullPath : (fs.existsSync(compactPath) ? compactPath : null);
-        if (!targetPath) return undefined;
+        const candidates: Array<{ file: string; maxTailBytes: number }> = [
+            { file: path.join(logsDir, 'transcript_full.jsonl'), maxTailBytes: 2 * 1024 * 1024 },
+            { file: path.join(logsDir, 'transcript.jsonl'), maxTailBytes: 512 * 1024 },
+        ];
 
+        for (const { file, maxTailBytes } of candidates) {
+            if (!fs.existsSync(file)) continue;
+            const found = this.readLastPlannerResponseFromTail(file, maxTailBytes);
+            if (found) return found;
+        }
+
+        return undefined;
+    }
+
+    private readLastPlannerResponseFromTail(
+        filePath: string,
+        maxTailBytes: number
+    ): LastConversationMessage | undefined {
         try {
-            const stat = fs.statSync(targetPath);
+            const stat = fs.statSync(filePath);
             if (stat.size === 0) return undefined;
 
-            const maxTailBytes = 256 * 1024;
             const startOffset = Math.max(0, stat.size - maxTailBytes);
             const length = stat.size - startOffset;
             const buffer = Buffer.alloc(length);
-            const fd = fs.openSync(targetPath, 'r');
+            const fd = fs.openSync(filePath, 'r');
             try {
                 fs.readSync(fd, buffer, 0, length, startOffset);
             } finally {
@@ -168,7 +180,6 @@ export class ConversationService {
             }
 
             const lines = buffer.toString('utf8').split('\n');
-            // Drop potentially partial first line when reading from a non-zero offset
             if (startOffset > 0 && lines.length > 0) {
                 lines.shift();
             }
@@ -178,8 +189,11 @@ export class ConversationService {
                 if (!raw) continue;
                 try {
                     const entry = JSON.parse(raw);
-                    if (entry?.type === 'PLANNER_RESPONSE' && typeof entry.response === 'string') {
-                        const text = entry.response.trim();
+                    if (entry?.type === 'PLANNER_RESPONSE') {
+                        const rawText = typeof entry.content === 'string'
+                            ? entry.content
+                            : (typeof entry.response === 'string' ? entry.response : '');
+                        const text = rawText.trim();
                         if (text) {
                             return { role: 'assistant', text, createdAt: entry.created_at };
                         }
@@ -187,7 +201,7 @@ export class ConversationService {
                 } catch {}
             }
         } catch (err: any) {
-            logger.warn(`[ConversationService] Failed reading last message for ${conversationId}:`, err?.message || err);
+            logger.warn(`[ConversationService] Failed reading last message from ${filePath}:`, err?.message || err);
         }
 
         return undefined;

@@ -47,13 +47,13 @@ describe('ConversationService workspace parsing', () => {
 
         fs.writeFileSync(
             path.join(logsDir, 'transcript.jsonl'),
-            JSON.stringify({ type: 'PLANNER_RESPONSE', response: 'Truncated', truncated_fields: ['response'] }) + '\n'
+            JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Truncated', truncated_fields: ['content'] }) + '\n'
         );
         fs.writeFileSync(
             path.join(logsDir, 'transcript_full.jsonl'),
             [
                 JSON.stringify({ type: 'USER_INPUT', content: '<USER_REQUEST>\nSalut\n</USER_REQUEST>' }),
-                JSON.stringify({ type: 'PLANNER_RESPONSE', response: 'Réponse complète finale.' }),
+                JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Réponse complète finale.' }),
                 JSON.stringify({ type: 'GENERIC', content: 'tool output' }),
             ].join('\n') + '\n'
         );
@@ -72,7 +72,7 @@ describe('ConversationService workspace parsing', () => {
         fs.writeFileSync(
             path.join(logsDir, 'transcript.jsonl'),
             [
-                JSON.stringify({ type: 'PLANNER_RESPONSE', response: 'Dernière réponse assistant' }),
+                JSON.stringify({ type: 'PLANNER_RESPONSE', content: 'Dernière réponse assistant' }),
                 JSON.stringify({ type: 'USER_INPUT', content: '<USER_REQUEST>\nNouvelle requête\n</USER_REQUEST>' }),
             ].join('\n') + '\n'
         );

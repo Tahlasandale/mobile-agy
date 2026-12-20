@@ -55,12 +55,14 @@ describe('shell execution & formatting', () => {
     });
 
     describe('child_process spawn execution', () => {
+        const testShell = process.env.SHELL || '/bin/bash';
+
         it('executes fast command (echo) and captures stdout without hanging', async () => {
             let output = '';
             let exitCode: number | null = null;
 
             await new Promise<void>((resolve, reject) => {
-                const child = spawn('/bin/zsh', ['-c', 'echo "hello vitest"'], {
+                const child = spawn(testShell, ['-c', 'echo "hello vitest"'], {
                     stdio: ['ignore', 'pipe', 'pipe'],
                 });
 
@@ -84,7 +86,7 @@ describe('shell execution & formatting', () => {
             let exitCode: number | null = null;
 
             await new Promise<void>((resolve, reject) => {
-                const child = spawn('/bin/zsh', ['-c', 'exit 7'], {
+                const child = spawn(testShell, ['-c', 'exit 7'], {
                     stdio: ['ignore', 'pipe', 'pipe'],
                 });
 
@@ -104,7 +106,7 @@ describe('shell execution & formatting', () => {
             let exitCode: number | null = null;
 
             await new Promise<void>((resolve, reject) => {
-                const child = spawn('/bin/zsh', ['-i', '-c', 'echo "interactive zsh works"'], {
+                const child = spawn(testShell, ['-i', '-c', 'echo "interactive zsh works"'], {
                     stdio: ['ignore', 'pipe', 'pipe'],
                 });
 

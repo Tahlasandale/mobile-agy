@@ -19,6 +19,7 @@ export interface ActiveSocketSession {
     currentResolve?: (res: TurnResult) => void;
     currentReject?: (err: any) => void;
     safetyTimer?: NodeJS.Timeout | null;
+    lastTurnCompletedAt?: number;
 }
 
 export function createSocketSession(
@@ -117,6 +118,9 @@ export function routeDaemonEvent(
                 }
             } else {
                 session.accumulatedText = '';
+                if (event.state?.lastActiveAt) {
+                    session.lastTurnCompletedAt = event.state.lastActiveAt;
+                }
             }
             break;
         }
@@ -170,6 +174,7 @@ export function routeDaemonEvent(
             }
             session.isBusy = false;
             session.activeTurnId = undefined;
+            session.lastTurnCompletedAt = Date.now();
             if (session.safetyTimer) {
                 clearTimeout(session.safetyTimer);
                 session.safetyTimer = null;

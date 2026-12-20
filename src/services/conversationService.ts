@@ -35,7 +35,10 @@ export class ConversationService {
         try {
             const db = new Database(this.dbPath, { readonly: true });
             const trimmed = query.trim();
-            const sqlFilter = trimmed ? `WHERE title LIKE ? OR workspace_uris LIKE ?` : '';
+            const baseFilter = `(parent_conversation_id IS NULL OR parent_conversation_id = '')`;
+            const sqlFilter = trimmed
+                ? `WHERE ${baseFilter} AND (title LIKE ? OR workspace_uris LIKE ?)`
+                : `WHERE ${baseFilter}`;
             const params = trimmed ? [`%${trimmed}%`, `%${trimmed}%`] : [];
 
             const countStmt = db.prepare(`SELECT COUNT(*) as count FROM conversation_summaries ${sqlFilter}`);

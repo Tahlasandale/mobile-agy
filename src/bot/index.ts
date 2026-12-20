@@ -13,6 +13,17 @@ import { registerMessageHandlers } from './messages';
 import { executeTurnWithStatus, registerSessionRecovery } from './turnExecutor';
 import { processNextQueuedTurn, restoreQueuedTurns } from './queue';
 
+export function canCreateTopicsForChat(
+    useTopics: boolean,
+    chatType?: string,
+    hasTopicsEnabled?: boolean
+): boolean {
+    if (!useTopics || !chatType) return false;
+    if (chatType === 'supergroup') return true;
+    if (chatType === 'private' && Boolean(hasTopicsEnabled)) return true;
+    return false;
+}
+
 export function createBot(config: AppConfig) {
     const bot = new Bot(config.telegramBotToken);
     const db = new DatabaseManager(config.dbPath);
@@ -62,14 +73,18 @@ export function createBot(config: AppConfig) {
         return workspaceService.getBaseDir();
     }
 
+    function canCreateTopics(ctx: Context): boolean {
+        return canCreateTopicsForChat(config.useTopics, ctx.chat?.type, (ctx.me as any)?.has_topics_enabled);
+    }
+
     async function createConversationTopic(ctx: Context, title: string): Promise<number | undefined> {
-        if (!config.useTopics || !ctx.chat || ctx.chat.type !== 'supergroup') {
+        if (!canCreateTopics(ctx) || !ctx.chat) {
             return undefined;
         }
         try {
             return await topicManager.createConversationTopic(ctx.chat.id, title);
         } catch (err: any) {
-            logger.warn(`[Bot] Could not create topic (check bot admin 'can_manage_topics' permission):`, err?.message || err);
+            logger.warn(`[Bot] Could not create topic (check bot admin 'can_manage_topics' or BotFather Threaded Mode):`, err?.message || err);
             return undefined;
         }
     }
@@ -85,6 +100,7 @@ export function createBot(config: AppConfig) {
         convCache,
         getChannelKey,
         resolveWorkspace,
+        canCreateTopics,
         createConversationTopic,
         executeTurnWithStatus: (channelKey, workspacePath, userPrompt, chatId, threadId, statusMsgId) =>
             executeTurnWithStatus(services, channelKey, workspacePath, userPrompt, chatId, threadId, statusMsgId),

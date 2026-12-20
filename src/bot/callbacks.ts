@@ -198,7 +198,7 @@ export function registerBotCallbacks(services: BotServices): void {
             const fullPath = workspaceService.resolveWorkspace(wsName);
             let newTopicId: number | undefined;
 
-            if (config.useTopics && ctx.chat?.type === 'supergroup') {
+            if (services.canCreateTopics(ctx)) {
                 try {
                     newTopicId = await topicManager.createProjectTopic(chatId, wsName);
                 } catch (err: any) {
@@ -266,7 +266,7 @@ export function registerBotCallbacks(services: BotServices): void {
         const threadId = (ctx.callbackQuery.message as any)?.message_thread_id;
         const isGeneral = !threadId || threadId === 1;
 
-        if (config.useTopics && ctx.chat?.type === 'supergroup' && isGeneral) {
+        if (services.canCreateTopics(ctx) && isGeneral) {
             try {
                 const topicTitle = match.title || `Chat ${shortId}`;
                 const newTopicId = await topicManager.createConversationTopic(chatId, topicTitle);
@@ -283,7 +283,7 @@ export function registerBotCallbacks(services: BotServices): void {
 
                 await ctx.api.sendMessage(
                     chatId,
-                    `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n\nSend a prompt here to continue where you left off!`,
+                    `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${match.conversationId}</code>\n\nSend a prompt here to continue where you left off!`,
                     { parse_mode: 'HTML', message_thread_id: newTopicId }
                 );
             } catch (err: any) {
@@ -294,10 +294,11 @@ export function registerBotCallbacks(services: BotServices): void {
             const channelKey = services.getChannelKey(ctx);
             const wsPath = match.workspacePath || services.resolveWorkspace(channelKey);
             db.saveSession(channelKey, wsPath, match.conversationId, threadId);
+            await services.agyService.restartSession(channelKey);
 
             await ctx.answerCallbackQuery({ text: `Attached ${match.title}` });
             await ctx.editMessageText(
-                `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n\nReady to chat!`,
+                `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(match.title)}</i>\n<code>${match.conversationId}</code>\n📁 <b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${match.conversationId}</code>\n\nReady to chat!`,
                 { parse_mode: 'HTML' }
             );
         }

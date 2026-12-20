@@ -98,7 +98,7 @@ export function registerBotCommands(services: BotServices): void {
             );
         }
 
-        const currentModel = db.getModel(channelKey) || config.defaultModel || 'gemini-3.8-flash-high';
+        const currentModel = db.getModel(channelKey) || config.defaultModel || 'gemini-4-neon-medium';
         const keyboard = buildModelKeyboard(currentModel);
 
         await ctx.reply(
@@ -242,11 +242,15 @@ export function registerBotCommands(services: BotServices): void {
             timeSection = `\n• <b>Started:</b> ${formatHumanDate(session.createdAt)}`;
         }
 
+        const cliResumeLine = session?.conversationId
+            ? `\n• <b>Resume in CLI:</b> <code>agy -r ${session.conversationId}</code>`
+            : '';
+
         const statusMsg = `
 <b>📊 Session Status</b>
 ${wsSection}
 • <b>Model:</b> <code>${escapeHtml(currentModel)}</code>
-• <b>Conversation:</b> <code>${session?.conversationId || 'Fresh'}</code>${timeSection}
+• <b>Conversation:</b> <code>${session?.conversationId || 'Fresh'}</code>${cliResumeLine}${timeSection}
 • <b>Status:</b> ${isRunning ? '⚙️ Running task' : '💤 Idle (warm process)'}${queueLine}${taskSection}
         `.trim();
 

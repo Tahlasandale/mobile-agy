@@ -34,6 +34,12 @@ program
             process.exit(1);
         }
 
+        if (config.allowedUserIds.length === 0) {
+            console.error('\n❌ Error: ALLOWED_USER_IDS is empty! Refusing to start an unrestricted bot with agy access.');
+            console.log('Set ALLOWED_USER_IDS=<your_telegram_numeric_id> in ~/.config/mobile-agy/.env\n');
+            process.exit(1);
+        }
+
         logger.info('Starting Mobile-Friendly Antigravity Telegram Bot...');
         logger.info(`Workspace Base Dir: ${config.workspaceBaseDir}`);
         logger.info(`Allowed User IDs: ${config.allowedUserIds.length > 0 ? config.allowedUserIds.join(', ') : 'All (Unrestricted)'}`);

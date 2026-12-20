@@ -1,5 +1,7 @@
 import net from 'net';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { logger } from '../utils/logger';
 import { SessionPaths, getSessionPaths, tryConnectSocket, waitForSocket, launchDaemonProcess } from './agyDaemonLauncher';
 import { scanAndRecoverSessions } from './agyRecoveryScanner';
@@ -8,6 +10,27 @@ import { generateTurnId } from './sessionDaemonUtils';
 import { getDatabase } from '../database/db';
 
 export { SessionPaths, getSessionPaths };
+
+/**
+ * Returns the latest modification timestamp (ms) of an agy conversation's SQLite DB or WAL file.
+ */
+export function getConversationDiskMtimeMs(
+    conversationId: string,
+    convDir: string = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'conversations')
+): number {
+    if (!conversationId) return 0;
+    let maxMtime = 0;
+    for (const suffix of ['.db', '.db-wal']) {
+        const filePath = path.join(convDir, `${conversationId}${suffix}`);
+        try {
+            const stat = fs.statSync(filePath);
+            if (stat.mtimeMs > maxMtime) {
+                maxMtime = stat.mtimeMs;
+            }
+        } catch {}
+    }
+    return maxMtime;
+}
 
 export interface TurnOptions {
     workspacePath: string;
@@ -318,7 +341,16 @@ export class AgyStreamService {
         if (inMem && !inMem.socket.destroyed) {
             const sameWorkspace = inMem.workspacePath === options.workspacePath;
             const sameModel = !options.model || inMem.model === options.model;
-            if (sameWorkspace && sameModel) return inMem;
+            const sameConv = !options.conversationId || inMem.currentConvId === options.conversationId;
+            const modifiedExternally = Boolean(
+                inMem.currentConvId &&
+                inMem.lastTurnCompletedAt &&
+                getConversationDiskMtimeMs(inMem.currentConvId) > inMem.lastTurnCompletedAt + 1500
+            );
+            if (sameWorkspace && sameModel && sameConv && !modifiedExternally) return inMem;
+            logger.info(
+                `[AgyStream] Restarting in-memory session ${sessionId} (sameWorkspace=${sameWorkspace}, sameModel=${sameModel}, sameConv=${sameConv}, modifiedExternally=${modifiedExternally})`
+            );
             await this.restartSession(sessionId);
         }
 
@@ -338,12 +370,26 @@ export class AgyStreamService {
 
             const sameWorkspace = activeWorkspace === options.workspacePath;
             const sameModel = !options.model || !activeModel || activeModel === options.model;
+            const sameConv = !options.conversationId || activeConvId === options.conversationId;
+            const modifiedExternally = Boolean(
+                !daemonState?.isBusy &&
+                activeConvId &&
+                daemonState?.lastActiveAt &&
+                getConversationDiskMtimeMs(activeConvId) > daemonState.lastActiveAt + 1500
+            );
 
-            if (sameWorkspace && sameModel) {
+            if (sameWorkspace && sameModel && sameConv && !modifiedExternally) {
                 logger.info(`[AgyStream] Reconnected to existing Unix socket for session ${sessionId}`);
-                return this.setupSocketSession(sessionId, paths, existingSocket, options.workspacePath, activeConvId, activeModel);
+                const reconnected = this.setupSocketSession(sessionId, paths, existingSocket, options.workspacePath, activeConvId, activeModel);
+                if (!daemonState?.isBusy && daemonState?.lastActiveAt) {
+                    reconnected.lastTurnCompletedAt = daemonState.lastActiveAt;
+                }
+                return reconnected;
             }
 
+            logger.info(
+                `[AgyStream] Restarting socket session ${sessionId} (sameWorkspace=${sameWorkspace}, sameModel=${sameModel}, sameConv=${sameConv}, modifiedExternally=${modifiedExternally})`
+            );
             existingSocket.destroy();
             await this.restartSession(sessionId);
         }

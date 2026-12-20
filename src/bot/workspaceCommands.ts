@@ -78,7 +78,7 @@ export function registerWorkspaceCommands(services: BotServices): void {
         const threadId = ctx.message?.message_thread_id;
         const isGeneral = !threadId || threadId === 1;
 
-        if (ctx.chat?.type === 'supergroup' && isGeneral) {
+        if (services.canCreateTopics(ctx) && isGeneral) {
             const summary = convService.getSummary(convId);
             const title = summary?.title || `Resume ${convId.slice(0, 8)}`;
             const wsPath = summary?.workspacePath || workspaceService.getBaseDir();
@@ -92,7 +92,7 @@ export function registerWorkspaceCommands(services: BotServices): void {
                 const timeInfo = summary?.lastModified ? `\n• <b>Last Active:</b> ${formatHumanDate(summary.lastModified)}` : '';
                 await ctx.api.sendMessage(
                     ctx.chat.id,
-                    `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(title)}</i>\n<code>${convId}</code>\n<b>Workspace:</b> <code>${wsPath}</code>${timeInfo}\n\nSend a message here to resume!`,
+                    `🔄 <b>Assigned Conversation:</b> <i>${escapeHtml(title)}</i>\n<code>${convId}</code>\n<b>Workspace:</b> <code>${wsPath}</code>\n💻 <b>CLI:</b> <code>agy -r ${convId}</code>${timeInfo}\n\nSend a message here to resume!`,
                     { parse_mode: 'HTML', message_thread_id: newTopicId }
                 );
                 return;
@@ -102,9 +102,10 @@ export function registerWorkspaceCommands(services: BotServices): void {
         const channelKey = services.getChannelKey(ctx);
         const ws = services.resolveWorkspace(channelKey);
         db.saveSession(channelKey, ws, convId, threadId);
+        await agyService.restartSession(channelKey);
         const summary = convService.getSummary(convId);
         const timeInfo = summary?.lastModified ? ` (last active: ${formatHumanDate(summary.lastModified)})` : '';
-        await ctx.reply(`✅ Linked this topic to conversation <code>${convId}</code>${timeInfo}. Send a prompt to continue.`, {
+        await ctx.reply(`✅ Linked this topic to conversation <code>${convId}</code>${timeInfo}.\n💻 <b>CLI:</b> <code>agy -r ${convId}</code>\n\nSend a prompt to continue.`, {
             parse_mode: 'HTML',
         });
     });

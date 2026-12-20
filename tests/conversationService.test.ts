@@ -71,7 +71,10 @@ describe('ConversationService workspace parsing', () => {
 
         fs.writeFileSync(
             path.join(logsDir, 'transcript.jsonl'),
-            JSON.stringify({ type: 'USER_INPUT', content: '<USER_REQUEST>\nDernier prompt utilisateur\n</USER_REQUEST>' }) + '\n'
+            JSON.stringify({
+                type: 'USER_INPUT',
+                content: '<USER_REQUEST>\nDernier prompt utilisateur\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: 2026-12-20\n</ADDITIONAL_METADATA>'
+            }) + '\n'
         );
 
         const last = service.getLastMessage(convId, tmpBrain);

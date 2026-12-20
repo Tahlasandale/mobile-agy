@@ -186,7 +186,7 @@ export class ConversationService {
                     } else if (entry?.type === 'USER_INPUT' && typeof entry.content === 'string') {
                         const text = entry.content
                             .replace(/^<USER_REQUEST>\s*/i, '')
-                            .replace(/\s*<\/USER_REQUEST>$/i, '')
+                            .replace(/\s*<\/USER_REQUEST>[\s\S]*$/i, '')
                             .trim();
                         if (text) {
                             return { role: 'user', text, createdAt: entry.created_at };
